@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -12,6 +13,10 @@ var (
 	questionStartPattern = regexp.MustCompile(`<QUESTION>`)
 	questionEndPattern   = regexp.MustCompile(`</QUESTION>`)
 	metaPattern          = regexp.MustCompile(`<META>(.*?)</META>`)
+
+	// questionIDCounter ensures unique question IDs
+	questionIDCounter int64
+	questionIDMutex   sync.Mutex
 )
 
 // QuestionMetadata represents the metadata for a question
@@ -81,7 +86,11 @@ func ParseQuestion(output, itemID string) *Question {
 }
 
 func generateQuestionID() string {
-	return fmt.Sprintf("q-%d", time.Now().UnixNano())
+	questionIDMutex.Lock()
+	defer questionIDMutex.Unlock()
+
+	questionIDCounter++
+	return fmt.Sprintf("q-%d-%d", time.Now().UnixNano(), questionIDCounter)
 }
 
 // FormatAnswer formats an answer for sending to the agent

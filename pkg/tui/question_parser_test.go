@@ -179,15 +179,23 @@ func TestIsQuestionLine(t *testing.T) {
 }
 
 func TestGenerateQuestionID(t *testing.T) {
-	id1 := generateQuestionID()
-	id2 := generateQuestionID()
+	// Generate multiple IDs and verify they're unique
+	ids := make(map[string]bool)
+	for i := 0; i < 100; i++ {
+		id := generateQuestionID()
+		if ids[id] {
+			t.Errorf("Duplicate ID generated: %s", id)
+		}
+		ids[id] = true
 
-	if id1 == id2 {
-		t.Error("Expected different IDs for different calls")
+		if !strings.HasPrefix(id, "q-") {
+			t.Errorf("Expected ID to start with 'q-', got '%s'", id)
+		}
 	}
 
-	if !strings.HasPrefix(id1, "q-") {
-		t.Errorf("Expected ID to start with 'q-', got '%s'", id1)
+	// Verify we generated 100 unique IDs
+	if len(ids) != 100 {
+		t.Errorf("Expected 100 unique IDs, got %d", len(ids))
 	}
 }
 

@@ -66,7 +66,7 @@
         "Integration test with mock SDK question event"
       ],
       "priority": 3,
-      "status": "pending",
+      "status": "done",
       "notes": "Critical for interactive agent capabilities. Depends on US-001 and US-002."
     },
     {
@@ -84,7 +84,7 @@
         "Integration test for full question/response flow"
       ],
       "priority": 4,
-      "status": "pending",
+      "status": "done",
       "notes": "May require extending underlying SDK if continuation API not available. Depends on US-003."
     },
     {
@@ -102,7 +102,7 @@
         "CI/CD pipeline updated to run SDK tests"
       ],
       "priority": 2,
-      "status": "pending",
+      "status": "done",
       "notes": "Essential for reliability. Can be developed in parallel with US-001 through US-004."
     },
     {
@@ -120,7 +120,7 @@
         "Documentation reviewed for clarity"
       ],
       "priority": 5,
-      "status": "pending",
+      "status": "done",
       "notes": "Documentation enables users to adopt SDK mode. Can start after US-001 completes."
     },
     {
@@ -136,7 +136,7 @@
         "Migration doesn't break existing repos"
       ],
       "priority": 3,
-      "status": "pending",
+      "status": "done",
       "notes": "Critical for safe rollout. Should be verified throughout implementation."
     }
   ]

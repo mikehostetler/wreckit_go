@@ -55,6 +55,21 @@ func (c *Client) Close() error {
 	return c.inner.Close()
 }
 
+// SendAnswer sends a user answer to the active query
+// This is used to respond to AskUserQuestion tool events
+func (c *Client) SendAnswer(ctx context.Context, answer string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	// The SDK's Query method automatically calls SendUserMessage
+	// if a query is already active, which is exactly what we need
+	if err := c.inner.Query(ctx, answer); err != nil {
+		return fmt.Errorf("failed to send answer: %w", err)
+	}
+
+	return nil
+}
+
 // Query executes a one-shot prompt and returns all output
 func (c *Client) Query(ctx context.Context, prompt string) (string, error) {
 	if err := c.inner.Query(ctx, prompt); err != nil {

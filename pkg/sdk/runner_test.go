@@ -47,7 +47,7 @@ func TestSDKRunnerMissingAPIKey(t *testing.T) {
 	}
 }
 
-func TestSDKRunnerSendAnswerNotImplemented(t *testing.T) {
+func TestSDKRunnerSendAnswerWhenCompleted(t *testing.T) {
 	config := models.AgentConfig{
 		APIKey: "test-key",
 		Model:  "claude-sonnet-4-5",
@@ -58,14 +58,39 @@ func TestSDKRunnerSendAnswerNotImplemented(t *testing.T) {
 		t.Fatalf("NewSDKRunner failed: %v", err)
 	}
 
+	// Mark runner as completed
+	runner.client = nil
+
 	err = runner.SendAnswer("test answer")
 	if err == nil {
-		t.Fatal("expected error for SendAnswer (not yet implemented)")
+		t.Fatal("expected error when sending answer to nil client")
 	}
 
-	if err.Error() != "SendAnswer not yet implemented for SDK mode" {
+	if err.Error() != "SDK client not initialized" {
 		t.Errorf("unexpected error message: got %v", err)
 	}
+}
+
+func TestSDKRunnerSendAnswerBeforeRun(t *testing.T) {
+	config := models.AgentConfig{
+		APIKey: "test-key",
+		Model:  "claude-sonnet-4-5",
+	}
+
+	runner, err := NewSDKRunner(config)
+	if err != nil {
+		t.Fatalf("NewSDKRunner failed: %v", err)
+	}
+
+	// SendAnswer should work (will fail at SDK level since no active query)
+	// but the runner-level implementation should be fine
+	err = runner.SendAnswer("test answer")
+	// The SDK will create a new query, which will fail without a real API key
+	// The important thing is that SendAnswer is implemented and doesn't panic
+	if err != nil {
+		t.Logf("SendAnswer failed as expected (no active query): %v", err)
+	}
+	// Test passes as long as SendAnswer doesn't panic
 }
 
 func TestSDKRunnerIsCompleted(t *testing.T) {

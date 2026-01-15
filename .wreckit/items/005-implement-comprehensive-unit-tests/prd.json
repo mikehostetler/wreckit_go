@@ -1,0 +1,200 @@
+{
+  "schema_version": 1,
+  "id": "005-implement-comprehensive-unit-tests",
+  "branch_name": "wreckit/005-implement-comprehensive-unit-tests",
+  "user_stories": [
+    {
+      "id": "US-001",
+      "title": "Fix failing TestGenerateQuestionID test",
+      "acceptance_criteria": [
+        "TestGenerateQuestionID passes consistently without timing issues",
+        "Question ID generation is deterministic or uses mockable time",
+        "Test verifies IDs are unique across multiple generations"
+      ],
+      "priority": 1,
+      "status": "pending",
+      "notes": "The test at pkg/tui/question_parser_test.go:186 currently fails due to timestamp collisions. Need to use deterministic IDs or mock time in the test."
+    },
+    {
+      "id": "US-002",
+      "title": "Complete pkg/models test coverage",
+      "acceptance_criteria": [
+        "Add tests for Item.IsInProgress()",
+        "Add tests for Item.IsComplete()",
+        "Add tests for Item.GetBranch()",
+        "Add tests for Item.WithError()",
+        "Add tests for Item.WithPrInfo()",
+        "Add tests for Item.WithSessionID()",
+        "Add tests for Item.ClearSession()",
+        "Verify all With* methods preserve immutability",
+        "Coverage reaches 80%+"
+      ],
+      "priority": 1,
+      "status": "pending",
+      "notes": "Currently at 48.8% coverage. Need to test remaining Item helper methods and verify immutability guarantees."
+    },
+    {
+      "id": "US-003",
+      "title": "Add comprehensive pkg/fs tests",
+      "acceptance_criteria": [
+        "Test ReadJSON with valid JSON, invalid JSON, and missing files",
+        "Test WriteJSON with atomic writes and directory creation",
+        "Test ReadFile and WriteFile operations",
+        "Test AppendFile for existing and new files",
+        "Test path construction utilities",
+        "Verify temporary file cleanup",
+        "Coverage reaches 80%+"
+      ],
+      "priority": 1,
+      "status": "pending",
+      "notes": "Currently at 0% coverage. File system operations are critical for data persistence. Use t.TempDir() for isolation."
+    },
+    {
+      "id": "US-004",
+      "title": "Add pkg/prompts template rendering tests",
+      "acceptance_criteria": [
+        "Test basic variable substitution ({{id}}, {{title}}, etc.)",
+        "Test {{#if}} conditional with and without values",
+        "Test {{#ifnot}} conditional with and without values",
+        "Test empty section removal",
+        "Test SDK mode boolean rendering",
+        "Test retrieval of all 5 templates (research, plan, implement, pr, complete)",
+        "Coverage reaches 80%+"
+      ],
+      "priority": 1,
+      "status": "pending",
+      "notes": "Currently at 0% coverage. Template rendering is critical for agent prompts. Test all conditional blocks and variable substitutions."
+    },
+    {
+      "id": "US-005",
+      "title": "Implement pkg/workflow phase tests",
+      "acceptance_criteria": [
+        "Test RunPhaseResearch idempotency (skips if research.md exists)",
+        "Test RunPhasePlan idempotency (skips if plan.md and prd.json exist)",
+        "Test RunPhaseImplement with all stories complete (transitions to in_pr)",
+        "Test RunPhaseImplement with pending stories (runs agent)",
+        "Test RunPhasePr PR creation",
+        "Test RunPhaseComplete with merged and unmerged PRs",
+        "Test state transitions for all 5 phases",
+        "Coverage reaches 70%+"
+      ],
+      "priority": 2,
+      "status": "pending",
+      "notes": "Currently at 0% coverage with only TODO placeholders. Requires making dependencies injectable (git operations, PRD loading) for effective testing."
+    },
+    {
+      "id": "US-006",
+      "title": "Add pkg/orchestrator tests",
+      "acceptance_criteria": [
+        "Test OrchestrateAll loads and processes items",
+        "Test OrchestrateNext priority-based selection",
+        "Test shouldPrefer comparison function",
+        "Test creation time fallback for equal priorities",
+        "Test error recovery (continue on individual item failure)",
+        "Test TUI integration events",
+        "Coverage reaches 70%+"
+      ],
+      "priority": 2,
+      "status": "pending",
+      "notes": "Currently at 0% coverage. Orchestrator is the main workflow loop. Requires mocking workflow phases, git operations, and TUI runner."
+    },
+    {
+      "id": "US-007",
+      "title": "Complete pkg/git operation tests",
+      "acceptance_criteria": [
+        "Test EnsureBranch creates new branch",
+        "Test EnsureBranch checks out existing branch",
+        "Test CommitAll stages and commits changes",
+        "Test GetCurrentBranch returns correct branch",
+        "Test IsCleanWorkingTree detects changes",
+        "Test HasUncommittedChanges detects uncommitted changes",
+        "Test PR operations in dry run mode",
+        "Setup temporary git repos for testing",
+        "Coverage reaches 70%+"
+      ],
+      "priority": 3,
+      "status": "pending",
+      "notes": "Currently at 17.9% coverage. Git operations are critical for PR workflow. Use temporary git repos initialized in tests."
+    },
+    {
+      "id": "US-008",
+      "title": "Complete pkg/agent real runner tests",
+      "acceptance_criteria": [
+        "Test Runner.Run with real process execution",
+        "Test timeout handling and cancellation",
+        "Test stdout/stderr callbacks",
+        "Test Runner.Stop terminates process",
+        "Test Runner.SendAnswer writes to stdin",
+        "Test completion signal detection in real runner",
+        "Use conditional compilation for tests requiring actual commands",
+        "Coverage reaches 70%+"
+      ],
+      "priority": 3,
+      "status": "pending",
+      "notes": "Currently at 11.8% coverage (only mock runner tested). Real process runner needs comprehensive testing. Skip short mode tests for timeout/process tests."
+    },
+    {
+      "id": "US-009",
+      "title": "Complete pkg/sdk client tests",
+      "acceptance_criteria": [
+        "Test Client.Query execution",
+        "Test Client.QueryWithCallback streaming",
+        "Test Client.CreateSession creates and persists session",
+        "Test Client.ResumeSession loads existing session",
+        "Test Client.CloseSession cleanup",
+        "Test SDKRunner.Run integration",
+        "Use build tags to separate unit and integration tests",
+        "Coverage reaches 70%+"
+      ],
+      "priority": 3,
+      "status": "pending",
+      "notes": "Currently at 50% coverage. SDK client requires mocking or build tags for tests that need API keys. Consider separate integration tests."
+    },
+    {
+      "id": "US-010",
+      "title": "Complete pkg/tui model and activity tests",
+      "acceptance_criteria": [
+        "Fix TestGenerateQuestionID timing issue",
+        "Test Model.Update with AddItem message",
+        "Test Model.Update with UpdateItem message",
+        "Test Model.Update with LogMessage",
+        "Test Model.Update with ActivityEvent",
+        "Test activity tracking across messages",
+        "Test progress calculation",
+        "Coverage reaches 60%+"
+      ],
+      "priority": 4,
+      "status": "pending",
+      "notes": "Currently at 22.2% coverage with 1 failing test. TUI tests are harder due to Bubbletea framework. Focus on state management rather than rendering."
+    },
+    {
+      "id": "US-011",
+      "title": "Verify race condition safety",
+      "acceptance_criteria": [
+        "All tests pass with -race flag",
+        "Test concurrent access to agent runner",
+        "Test concurrent answer sending",
+        "Test shared state access across goroutines",
+        "Document any known race conditions",
+        "Add CI check for race detection"
+      ],
+      "priority": 4,
+      "status": "pending",
+      "notes": "Run tests with 'go test ./... -race' to detect race conditions. Pay special attention to agent runner and concurrent code."
+    },
+    {
+      "id": "US-012",
+      "title": "Set up test coverage reporting",
+      "acceptance_criteria": [
+        "Generate coverage report with 'go test ./... -coverprofile=coverage.out'",
+        "View HTML coverage report with 'go tool cover -html=coverage.out'",
+        "All packages meet coverage targets (models/fs/prompts: 80%+, workflow/orchestrator/git/agent/sdk: 70%+, tui: 60%+)",
+        "Document coverage targets in project README",
+        "Add CI workflow for coverage reporting"
+      ],
+      "priority": 5,
+      "status": "pending",
+      "notes": "Coverage targets: models/fs/prompts 80%+, workflow/orchestrator/git/agent/sdk 70%+, tui 60%+. Use go tool cover for reporting."
+    }
+  ]
+}

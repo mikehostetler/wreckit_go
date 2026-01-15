@@ -101,8 +101,24 @@ func (r *SDKRunner) IsCompleted() bool {
 	return r.completed
 }
 
-// SendAnswer sends an answer to the agent
-// TODO: Implement in Phase 3 with session continuation
+// SendAnswer sends an answer to the agent via SDK continuation
 func (r *SDKRunner) SendAnswer(answer string) error {
-	return fmt.Errorf("SendAnswer not yet implemented for SDK mode")
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.completed {
+		return fmt.Errorf("agent already completed")
+	}
+
+	if r.client == nil {
+		return fmt.Errorf("SDK client not initialized")
+	}
+
+	// Send answer to the active query
+	ctx := context.Background()
+	if err := r.client.SendAnswer(ctx, answer); err != nil {
+		return fmt.Errorf("failed to send answer to SDK: %w", err)
+	}
+
+	return nil
 }
