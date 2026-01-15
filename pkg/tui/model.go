@@ -216,6 +216,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tickCmd()
 
 	case agentOutputMsg:
+		// Parse activity event
+		event := ParseAgentOutput(msg.output, msg.itemID)
+
 		// Add log entry
 		m.logs = append(m.logs, LogEntry{
 			Timestamp: time.Now(),
@@ -227,6 +230,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if len(m.logs) > 100 {
 			m.logs = m.logs[1:]
 		}
+
+		// Update activity tracking
+		m.updateActivity(event)
+
 		// Auto-scroll to bottom if enabled
 		if m.autoScroll {
 			m.viewport.GotoBottom()
@@ -288,6 +295,64 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	return m, nil
 }
+
+// updateActivity updates the activity tracking based on events
+func (m *Model) updateActivity(event *ActivityEvent) {
+	// Get or create activity for this item
+	activity, exists := m.activity[event.ItemID]
+	if !exists {
+		activity = &AgentActivity{
+			Thoughts: []string{},
+			Tools:    []ToolExecution{},
+		}
+		m.activity[event.ItemID] = activity
+	}
+
+	switch event.Type {
+	case "thought":
+		// Add thought, keep only last N
+		activity.Thoughts = append(activity.Thoughts, event.Content)
+		if len(activity.Thoughts) > m.maxThoughts {
+			activity.Thoughts = activity.Thoughts[1:]
+		}
+
+	case "tool_start":
+		// Add new tool execution
+		tool := ToolExecution{
+			ToolName:  event.ToolName,
+			Input:     event.Content,
+			Status:    "running",
+			StartedAt: event.Timestamp,
+		}
+		activity.Tools = append(activity.Tools, tool)
+		if len(activity.Tools) > m.maxTools {
+			activity.Tools = activity.Tools[1:]
+		}
+
+	case "tool_complete":
+		// Update last running tool with this name
+		for i := len(activity.Tools) - 1; i >= 0; i-- {
+			if activity.Tools[i].ToolName == event.ToolName &&
+				activity.Tools[i].Status == "running" {
+				activity.Tools[i].Status = "completed"
+				activity.Tools[i].Result = event.Content
+				break
+			}
+		}
+
+	case "tool_error":
+		// Update last running tool with this name
+		for i := len(activity.Tools) - 1; i >= 0; i-- {
+			if activity.Tools[i].ToolName == event.ToolName &&
+				activity.Tools[i].Status == "running" {
+				activity.Tools[i].Status = "error"
+				activity.Tools[i].Result = event.Content
+				break
+			}
+		}
+	}
+}
+
 
 // View renders the TUI
 func (m Model) View() string {
@@ -479,12 +544,19 @@ func (m Model) renderItemsPane(width int) string {
 func (m Model) renderLogsPane(width int) string {
 	style := lipgloss.NewStyle().Width(width).Height(m.height - 10)
 
-	// Update viewport content
-	logsContent := m.renderLogsContent()
-	m.viewport.SetContent(logsContent)
+	// Combine logs and activity
+	content := m.renderLogsContent()
+	activityContent := m.renderActivityContent()
 
+	// Show logs on top, activity on bottom
+	if activityContent != "" {
+		content = content + "\n\n" + activityContent
+	}
+
+	m.viewport.SetContent(content)
 	return style.Render(m.viewport.View())
 }
+
 
 func (m Model) renderLogsContent() string {
 	if len(m.logs) == 0 {
@@ -514,6 +586,71 @@ func (m Model) renderLogsContent() string {
 			b.WriteString(fmt.Sprintf("%s %s\n", prefix, message))
 		} else {
 			b.WriteString(fmt.Sprintf("%s %s\n", prefix, message))
+		}
+	}
+
+	return b.String()
+}
+
+func (m Model) renderActivityContent() string {
+	// Get activity for current item
+	activity, exists := m.activity[m.currentItemID]
+	if !exists || len(activity.Tools) == 0 {
+		return "" // No activity to show
+	}
+
+	var b strings.Builder
+	b.WriteString(dimStyle.Render("  Recent Activity:"))
+	b.WriteString("\n\n")
+
+	// Show tool executions
+	for _, tool := range activity.Tools {
+		icon := "🔄"
+		color := Yellow
+
+		switch tool.Status {
+		case "completed":
+			icon = "✅"
+			color = Green
+		case "error":
+			icon = "❌"
+			color = Red
+		}
+
+		line := fmt.Sprintf("  %s %s", icon, tool.ToolName)
+		b.WriteString(color.Render(line))
+		b.WriteString("\n")
+
+		// Show result if truncated
+		if tool.Result != "" && len(tool.Result) > 0 {
+			resultPreview := tool.Result
+			if len(resultPreview) > 60 {
+				resultPreview = resultPreview[:57] + "..."
+			}
+			b.WriteString(dimStyle.Render(fmt.Sprintf("    %s", resultPreview)))
+			b.WriteString("\n")
+		}
+	}
+
+	// Show recent thoughts if any
+	if len(activity.Thoughts) > 0 {
+		b.WriteString("\n")
+		b.WriteString(dimStyle.Render("  Assistant Thoughts:"))
+		b.WriteString("\n")
+
+		// Show last 3 thoughts
+		start := len(activity.Thoughts) - 3
+		if start < 0 {
+			start = 0
+		}
+
+		for i := start; i < len(activity.Thoughts); i++ {
+			thought := activity.Thoughts[i]
+			if len(thought) > 70 {
+				thought = thought[:67] + "..."
+			}
+			b.WriteString(dimStyle.Render(fmt.Sprintf("  • %s", thought)))
+			b.WriteString("\n")
 		}
 	}
 
