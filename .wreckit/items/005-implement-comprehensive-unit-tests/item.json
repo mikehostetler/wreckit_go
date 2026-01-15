@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "005-implement-comprehensive-unit-tests",
+  "title": "Implement comprehensive unit tests",
+  "section": "testing",
+  "state": "idea",
+  "overview": "Write full unit tests for all components of the Go Wreckit implementation, covering the data-driven core, SDK wrapper, TUI, and workflow orchestration.\n\n**Motivation:** Comprehensive testing ensures reliability, makes refactoring safer, and provides confidence that the Go port matches TypeScript behavior.\n\n**Success criteria:**\n- All core components have unit tests\n- Tests cover immutable/idempotent operations\n- SDK wrapper behavior is validated\n- Workflow loop logic is tested\n- TUI interactions are tested\n\n**Technical constraints:**\n- Must test in Go\n- Should test immutability and idempotency guarantees\n\n**Signals:** priority: medium",
+  "branch": null,
+  "pr_url": null,
+  "pr_number": null,
+  "last_error": null,
+  "created_at": "2026-01-15T19:57:21.015Z",
+  "updated_at": "2026-01-15T19:57:21.015Z",
+  "motivation": "Comprehensive testing ensures reliability, makes refactoring safer, and provides confidence that the Go port matches TypeScript behavior.",
+  "success_criteria": [
+    "All core components have unit tests",
+    "Tests cover immutable/idempotent operations",
+    "SDK wrapper behavior is validated",
+    "Workflow loop logic is tested",
+    "TUI interactions are tested"
+  ],
+  "technical_constraints": [
+    "Must test in Go",
+    "Should test immutability and idempotency guarantees"
+  ],
+  "priority_hint": "medium"
+}

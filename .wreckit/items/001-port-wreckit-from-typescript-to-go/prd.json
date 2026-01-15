@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "id": "001-port-wreckit-from-typescript-to-go",
+  "branch_name": "wreckit/001-port-wreckit-from-typescript-to-go",
+  "user_stories": [
+    {
+      "id": "US-001",
+      "title": "Define data structures and implement file system utilities",
+      "acceptance_criteria": [
+        "All TypeScript schemas ported to Go structs with JSON tags",
+        "Item, Prd, Story, Config, Index structs defined in pkg/models/",
+        "JSON marshaling/unmarshaling preserves all fields",
+        "Path resolution functions find repo root correctly",
+        "JSON read/write operations work atomically",
+        "Configuration loading with defaults works",
+        "Validation functions for all data types implemented",
+        "Unit tests pass for all model and fs packages",
+        "go build ./pkg/... compiles without errors"
+      ],
+      "priority": 1,
+      "status": "done",
+      "notes": "Foundation for all other phases. Must match TypeScript schemas exactly for compatibility."
+    },
+    {
+      "id": "US-002",
+      "title": "Implement Git operations wrapper and agent process runner",
+      "acceptance_criteria": [
+        "Git operations (ensureBranch, commitAll, pushBranch) work correctly",
+        "GitHub CLI operations (createOrUpdatePr, isPrMerged) function properly",
+        "Agent runner spawns claude CLI process successfully",
+        "stdin/stdout piping to/from agent process works",
+        "Completion signal detection in agent output works",
+        "Timeout and cancellation handling implemented",
+        "Process cleanup on SIGINT/SIGTERM works",
+        "Dry-run mode skips actual operations",
+        "Unit tests pass for git and agent packages"
+      ],
+      "priority": 2,
+      "status": "done",
+      "notes": "Infrastructure layer that enables workflow engine to interact with external tools."
+    },
+    {
+      "id": "US-003",
+      "title": "Port template engine and implement workflow phase functions",
+      "acceptance_criteria": [
+        "Template engine supports {{var}} substitution",
+        "Template engine supports {{#if}} and {{#ifnot}} conditionals",
+        "RunPhaseResearch executes research phase correctly",
+        "RunPhasePlan executes plan phase and creates PRD",
+        "RunPhaseImplement iterates through PRD stories",
+        "RunPhasePr creates Git branch and PR",
+        "RunPhaseComplete checks if PR is merged",
+        "Idempotency checks skip phases if artifacts exist",
+        "State transitions validated before applying",
+        "Unit tests pass for each phase function"
+      ],
+      "priority": 3,
+      "status": "done",
+      "notes": "Core workflow logic. Must match TypeScript behavior exactly for deterministic execution."
+    },
+    {
+      "id": "US-004",
+      "title": "Build CLI interface with cobra",
+      "acceptance_criteria": [
+        "Default command runs orchestrateAll",
+        "All subcommands implemented: status, list, show, research, plan, implement, pr, complete, next",
+        "Global flags work: --verbose, --quiet, --debug, --no-tui, --tui-debug, --dry-run, --mock-agent, --cwd",
+        "Subcommands execute correct workflow phases",
+        "Error messages are helpful and actionable",
+        "CLI output matches TypeScript version",
+        "Help text displays correctly for all commands"
+      ],
+      "priority": 4,
+      "status": "done",
+      "notes": "User-facing interface. Must match TypeScript CLI command structure."
+    },
+    {
+      "id": "US-005",
+      "title": "Implement terminal UI with bubbletea",
+      "acceptance_criteria": [
+        "TUI displays item grid with state icons",
+        "TUI shows agent activity in real-time",
+        "Toggle between item view and log view works",
+        "Key bindings function: 'q' to quit, 'l' to toggle logs",
+        "TUI handles terminal resize gracefully",
+        "Progress bars show iteration and story progress",
+        "Debug mode logs render frames",
+        "TUI can be disabled with --no-tui flag"
+      ],
+      "priority": 5,
+      "status": "done",
+      "notes": "Visual feedback during orchestration. Nice-to-have for initial version but required for full feature parity. Implemented with bubbletea framework matching TypeScript/Ink TUI functionality."
+    },
+    {
+      "id": "US-006",
+      "title": "Write comprehensive tests and documentation",
+      "acceptance_criteria": [
+        "Unit tests for all packages with >80% coverage",
+        "Integration test runs full workflow end-to-end",
+        "Test state transitions are validated correctly",
+        "Test Git operations with mock commands",
+        "Test agent runner with real claude CLI",
+        "README.md documents installation and usage",
+        "Code comments explain complex logic",
+        "go vet and golangci-lint pass with no issues",
+        "Performance benchmark compares to TypeScript version"
+      ],
+      "priority": 6,
+      "status": "done",
+      "notes": "Quality assurance and polish. Ensures reliability and maintainability."
+    }
+  ]
+}

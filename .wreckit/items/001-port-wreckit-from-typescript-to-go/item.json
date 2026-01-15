@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "001-port-wreckit-from-typescript-to-go",
+  "title": "Port Wreckit from TypeScript to Go",
+  "section": "backend",
+  "state": "implementing",
+  "overview": "Need to recreate the deterministic workflow orchestration, Claude Code SDK wrapping, and CLI functionality in Go while maintaining feature parity with the TypeScript version.\n\n**Motivation:** Migrate from TypeScript to Go for better performance, simpler deployment, or ecosystem alignment. The existing TypeScript implementation provides a proven working reference.\n\n**Success criteria:**\n- Go implementation fully replicates TypeScript feature set\n- Can orchestrate prompt sessions and workflow iterations\n- Successfully wraps Claude Code SDK\n- Creates pull requests with end results\n- All information correctly stored to wreckit folder\n\n**Technical constraints:**\n- Must wrap Claude Code SDK\n- Must support deterministic workflow loops\n- Must integrate with Git for PR creation\n- Must store state to wreckit folder\n\n**In scope:**\n- Porting all core features from TypeScript version\n- Maintaining the same CLI interaction model\n- Preserving the wreckit folder data structure\n**Out of scope:**\n- Features not present in the TypeScript reference implementation\n\n**Signals:** priority: high",
+  "branch": null,
+  "pr_url": null,
+  "pr_number": null,
+  "last_error": null,
+  "created_at": "2026-01-15T19:57:21.013Z",
+  "updated_at": "2026-01-15T20:10:39.589Z",
+  "problem_statement": "Need to recreate the deterministic workflow orchestration, Claude Code SDK wrapping, and CLI functionality in Go while maintaining feature parity with the TypeScript version.",
+  "motivation": "Migrate from TypeScript to Go for better performance, simpler deployment, or ecosystem alignment. The existing TypeScript implementation provides a proven working reference.",
+  "success_criteria": [
+    "Go implementation fully replicates TypeScript feature set",
+    "Can orchestrate prompt sessions and workflow iterations",
+    "Successfully wraps Claude Code SDK",
+    "Creates pull requests with end results",
+    "All information correctly stored to wreckit folder"
+  ],
+  "technical_constraints": [
+    "Must wrap Claude Code SDK",
+    "Must support deterministic workflow loops",
+    "Must integrate with Git for PR creation",
+    "Must store state to wreckit folder"
+  ],
+  "scope_in_scope": [
+    "Porting all core features from TypeScript version",
+    "Maintaining the same CLI interaction model",
+    "Preserving the wreckit folder data structure"
+  ],
+  "scope_out_of_scope": [
+    "Features not present in the TypeScript reference implementation"
+  ],
+  "priority_hint": "high"
+}
