@@ -121,3 +121,67 @@
 - US-006: Create SDK migration documentation
 - US-007: Verify backward compatibility with process mode
 [2026-01-15T21:18:55.330Z] Completed iteration 1 for story US-001
+
+---
+
+## 2026-01-15 - US-003: Implement AskUserQuestion tool event handling - COMPLETED
+
+### What was implemented:
+1. **Added event type definitions** in `pkg/sdk/client.go`:
+   - ToolUseEvent struct with ToolName and Input fields
+   - QuestionEvent struct with ID, QuestionText, Type, Timeout, Metadata fields
+   - handleToolUseMessage() extracts AskUserQuestion events from ToolUseContentBlock
+   - Parses question ID, type, timeout, and questions array from tool input JSON
+
+2. **Created TUI format adapter** in `pkg/sdk/tui_adapter.go`:
+   - FormatQuestionForTUI() converts SDK QuestionEvent to TUI <QUESTION> format
+   - Builds QuestionMetadata with ID, type, and timeout
+   - Formats output as: `<QUESTION>\n<META>{...}</META>\nQuestion text\n</QUESTION>`
+   - ParseAnswerFromTUI() formats answers for SDK (placeholder for US-004)
+
+3. **Added streaming query support** in `pkg/sdk/client.go`:
+   - QueryWithCallback() method for streaming message handling
+   - Callbacks for text output (onText) and question events (onQuestion)
+   - Detects ToolUseContentBlock in SDKAssistantMessage.Content
+   - Triggers question callback when AskUserQuestion tool detected
+
+4. **Updated SDKRunner** in `pkg/sdk/runner.go`:
+   - Modified Run() to use QueryWithCallback() instead of Query()
+   - Text callback sends output to OnStdout
+   - Question callback formats question and sends to OnStdout and OnQuestion
+   - Removed unused "strings" import
+
+5. **Wrote comprehensive tests** in `pkg/sdk/tui_adapter_test.go`:
+   - TestFormatQuestionForTUI: Tests basic question, question with timeout, empty ID
+   - TestParseAnswerFromTUI: Tests answer formatting
+   - TestHandleToolUseMessage_AskUserQuestion: Tests question extraction from tool input
+   - TestHandleToolUseMessage_OtherTool: Tests non-question tools don't trigger question logic
+   - All tests verify TUI parser compatibility
+
+### Key learnings:
+- ToolUseContentBlock is part of SDKAssistantMessage.Content []ContentBlock
+- Tool use input is JSONValue (json.RawMessage) that needs unmarshaling
+- AskUserQuestion tool input structure: {"id": "...", "type": "...", "timeout": ..., "questions": [...]}
+- Questions array contains objects with "question" field
+- Type assertion pattern: `block.(*claude.ToolUseContentBlock)` for content blocks
+- TUI question parser expects <META> JSON with id, type, timeout fields
+- OnQuestion callback receives question ID for tracking in TUI state
+
+### Test results:
+- All unit tests pass: `go test ./pkg/sdk/...` ✓ (15/15 tests)
+- Build succeeds: `go build ./...` ✓
+- Question format conversion verified with TUI parser ✓
+- Tool event extraction tested with mock data ✓
+
+### Files changed:
+- `pkg/sdk/client.go` (added ToolUseEvent, QuestionEvent, handleToolUseMessage, QueryWithCallback, encoding/json import)
+- `pkg/sdk/tui_adapter.go` (new)
+- `pkg/sdk/tui_adapter_test.go` (new)
+- `pkg/sdk/runner.go` (updated Run to use QueryWithCallback, removed strings import)
+
+### Next steps:
+- US-004: Implement answer delivery to SDK (requires SDK continuation API support)
+- US-005: Add comprehensive testing suite (can be done in parallel)
+- US-006: Create SDK migration documentation
+- US-007: Verify backward compatibility with process mode
+
