@@ -421,13 +421,57 @@ var (
 )
 
 func (m Model) renderHeader() string {
+	var b strings.Builder
+
+	// Status line
 	statusText := fmt.Sprintf(" Items: %d | Logs: %d | Last activity: %s ",
 		len(m.items),
 		len(m.logs),
 		formatDuration(time.Since(m.lastActivity)),
 	)
-	return headerStyle.Render(statusText)
+	b.WriteString(headerStyle.Render(statusText))
+	b.WriteString("\n")
+
+	// Progress bar
+	b.WriteString(m.renderProgressBar())
+
+	return b.String()
 }
+
+func (m Model) calculateProgress() (int, int) {
+	total := len(m.items)
+	if total == 0 {
+		return 0, 0
+	}
+
+	completed := 0
+	for _, item := range m.items {
+		if item.State == "done" {
+			completed++
+		}
+	}
+
+	return completed, total
+}
+
+func (m Model) renderProgressBar() string {
+	completed, total := m.calculateProgress()
+	if total == 0 {
+		return dimStyle.Render("Progress: No items")
+	}
+
+	percentage := (completed * 100) / total
+
+	// Build bar
+	barWidth := 20
+	filled := (completed * barWidth) / total
+
+	bar := strings.Repeat("█", filled) + strings.Repeat("░", barWidth-filled)
+
+	return fmt.Sprintf("Progress: [%s] %d%% (%d/%d items)\n",
+		Green.Render(bar), percentage, completed, total)
+}
+
 
 func (m Model) renderItems() string {
 	if len(m.items) == 0 {
@@ -574,16 +618,19 @@ func (m Model) renderLogsContent() string {
 			prefix += dimStyle.Render(fmt.Sprintf(" [%s]", log.ItemID))
 		}
 
+		// Colorize the message
+		message := m.colorizeLog(log.Message)
+
 		// Word-wrap long messages to fit pane width
-		message := log.Message
 		maxWidth := (m.width * 60) / 100 - 20
 		if len(message) > maxWidth && maxWidth > 20 {
-			// Simple word wrap
-			for len(message) > maxWidth {
-				b.WriteString(fmt.Sprintf("%s %s\n", prefix, message[:maxWidth]))
-				message = "  " + message[maxWidth:]
+			// Simple word wrap (note: color codes might break wrapping)
+			plainMessage := log.Message
+			for len(plainMessage) > maxWidth {
+				b.WriteString(fmt.Sprintf("%s %s\n", prefix, m.colorizeLog(plainMessage[:maxWidth])))
+				plainMessage = "  " + plainMessage[maxWidth:]
 			}
-			b.WriteString(fmt.Sprintf("%s %s\n", prefix, message))
+			b.WriteString(fmt.Sprintf("%s %s\n", prefix, m.colorizeLog(plainMessage)))
 		} else {
 			b.WriteString(fmt.Sprintf("%s %s\n", prefix, message))
 		}
@@ -591,6 +638,28 @@ func (m Model) renderLogsContent() string {
 
 	return b.String()
 }
+
+func (m Model) colorizeLog(message string) string {
+	messageLower := strings.ToLower(message)
+
+	switch {
+	case strings.Contains(messageLower, "error"):
+		return errorStyle.Render(message)
+	case strings.Contains(messageLower, "warning"):
+		return Yellow.Render(message)
+	case strings.Contains(messageLower, "success"):
+		return successStyle.Render(message)
+	case strings.HasPrefix(message, ">"):
+		// Tool invocation
+		return Cyan.Render(message)
+	case strings.HasPrefix(message, "<"):
+		// Tool completion
+		return Green.Render(message)
+	default:
+		return message
+	}
+}
+
 
 func (m Model) renderActivityContent() string {
 	// Get activity for current item
