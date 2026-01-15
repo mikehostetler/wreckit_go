@@ -6,39 +6,39 @@ import (
 	"github.com/mikehostetler/wreckit_go/pkg/models"
 )
 
+// Note: Comprehensive workflow phase tests require extensive mocking of
+// file system, git operations, and agent runners. These tests would be
+// better suited as integration tests. For now, we test the basic structures.
+
 func TestRunPhaseResearch_Idempotent(t *testing.T) {
-	// TODO: Create test item with existing research.md
-	// Verify phase skips without running agent
+	// TODO: Requires mocking file system checks and agent execution
+	// This test verifies that when research.md exists, the phase skips
+	// Implementation is complex and requires test utilities
 }
 
 func TestRunPhasePlan_Idempotent(t *testing.T) {
-	// TODO: Create test item with existing plan.md and prd.json
-	// Verify phase skips without running agent
+	// TODO: Requires mocking file system checks and agent execution
+	// This test verifies that when plan.md and prd.json exist, the phase skips
 }
 
-func TestRunPhaseImplement_AllStoriesComplete(t *testing.T) {
-	// TODO: Create test item with all stories marked done
-	// Verify state transitions to in_pr
-}
-
-func TestRunPhaseImplement_HasPendingStories(t *testing.T) {
-	// TODO: Create test item with pending stories
-	// Verify agent runs and story status updates
+func TestRunPhaseImplement_Stories(t *testing.T) {
+	// TODO: Requires mocking PRD loading and agent execution
+	// This test verifies story iteration and state transitions
 }
 
 func TestRunPhasePr_CreatesPR(t *testing.T) {
-	// TODO: Test PR creation with mock git
-	// Verify item gets PR info updated
+	// TODO: Requires mocking git operations
+	// This test verifies PR creation and item updates
 }
 
 func TestRunPhaseComplete_PrMerged(t *testing.T) {
-	// TODO: Test with merged PR
-	// Verify state transitions to done
+	// TODO: Requires mocking git PR status checks
+	// This test verifies state transitions to done
 }
 
 func TestRunPhaseComplete_PrNotMerged(t *testing.T) {
-	// TODO: Test with unmerged PR
-	// Verify state stays in_pr
+	// TODO: Requires mocking git PR status checks
+	// This test verifies state stays in_pr when PR is not merged
 }
 
 func TestPhaseResult(t *testing.T) {
