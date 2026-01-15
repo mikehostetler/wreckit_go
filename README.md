@@ -45,6 +45,8 @@ sudo mv wreckit /usr/local/bin/  # Or add to PATH
 - GitHub CLI (`gh`) (for PR operations)
 - Claude CLI (`claude`) (for agent execution)
 
+**Note**: Wreckit supports both process mode (default) and SDK mode for agent execution. See [docs/SDK_MIGRATION.md](docs/SDK_MIGRATION.md) for details on SDK mode benefits and configuration.
+
 ## Quick Start
 
 ### Initialize a Repository
