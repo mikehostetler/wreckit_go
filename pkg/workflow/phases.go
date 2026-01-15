@@ -10,6 +10,7 @@ import (
 	"github.com/mikehostetler/wreckit_go/pkg/git"
 	"github.com/mikehostetler/wreckit_go/pkg/models"
 	"github.com/mikehostetler/wreckit_go/pkg/prompts"
+	"github.com/mikehostetler/wreckit_go/pkg/tui"
 )
 
 // PhaseResult represents the result of a workflow phase
@@ -223,6 +224,19 @@ func RunPhaseImplement(ctx context.Context, item *models.Item, opts Options) (Ph
 	logEntry := fmt.Sprintf("[%s] Completed story %s: %s\n",
 		time.Now().Format(time.RFC3339), story.ID, story.Title)
 	fs.AppendFile(fs.GetProgressLogPath(opts.Root, item.ID), logEntry)
+
+	// Send story progress to TUI if available
+	if opts.OnEvent != nil {
+		maxStories := len(prd.UserStories)
+		completedStories := 0
+		for i := range prd.UserStories {
+			if prd.UserStories[i].Status == models.StoryStatusDone {
+				completedStories++
+			}
+		}
+
+		opts.OnEvent(tui.StoryProgress(item.ID, story.ID, completedStories, maxStories))
+	}
 
 	// Check if all stories are now done
 	allDone := true

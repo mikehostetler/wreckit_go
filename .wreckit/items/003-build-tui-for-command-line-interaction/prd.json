@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "id": "003-build-tui-for-command-line-interaction",
+  "branch_name": "wreckit/003-build-tui-for-command-line-interaction",
+  "user_stories": [
+    {
+      "id": "US-001",
+      "title": "Implement multi-pane layout with scrollable logs",
+      "acceptance_criteria": [
+        "TUI displays items list on left (40% width) and logs on right (60% width) on terminals ≥ 80x24",
+        "Logs are scrollable using j/k keys (up/down one line), ctrl+u/d (half page up/down), and g/G (top/bottom)",
+        "Auto-scroll disables when user manually scrolls and re-enables when returning to bottom",
+        "Layout gracefully degrades to stacked or single-column on smaller terminals (< 80 columns)",
+        "Press '?' shows keyboard shortcuts overlay",
+        "All existing tests pass: `go test ./pkg/tui/...`"
+      ],
+      "priority": 1,
+      "status": "pending",
+      "notes": "Uses github.com/charmbracelet/bubbles/viewport for scrollable content. Requires adding viewport dependency to go.mod. See pkg/tui/model.go lines 167-195 for current View() implementation to refactor."
+    },
+    {
+      "id": "US-002",
+      "title": "Populate and display story progress tracking",
+      "acceptance_criteria": [
+        "Story progress displays below active item showing 'Story: US-001 | Add validation (3/5 done)'",
+        "Workflow phases send StoryProgress messages when stories complete",
+        "TUI updates currentStory and iterations fields from storyProgressMsg",
+        "Progress shows story ID, title, and completion count",
+        "Works during implementation phase when multiple stories execute",
+        "Story progress updates in real-time as agent completes stories"
+      ],
+      "priority": 2,
+      "status": "pending",
+      "notes": "Infrastructure exists in pkg/tui/model.go:133-138 and pkg/tui/model.go:359-362 but is never called. Need to call StoryProgress() from pkg/workflow/phases.go:224 after story completion."
+    },
+    {
+      "id": "US-003",
+      "title": "Parse and visualize agent tool execution activity",
+      "acceptance_criteria": [
+        "Agent output is parsed to detect tool invocations (e.g., '> Read(file_path)')",
+        "Tool executions display with status indicators: 🔄 running, ✅ completed, ❌ error",
+        "Assistant thoughts (non-tool output) displayed in dedicated section",
+        "Activity pane shows last 5 tool executions and last 10 thoughts",
+        "Status updates in real-time as agent executes tools",
+        "Tool lifecycle tracked: start → complete/error with timestamps",
+        "Activity persists across TUI view toggles"
+      ],
+      "priority": 2,
+      "status": "pending",
+      "notes": "Create pkg/tui/activity_parser.go with regex patterns for tool detection. Add ToolExecution and AgentActivity structs to Model. See TypeScript version at /Users/mhostetler/Source/MikeHostetler/wreckit/src/tui/runner.ts:140-211 for reference."
+    },
+    {
+      "id": "US-004",
+      "title": "Implement interactive question and answer system",
+      "acceptance_criteria": [
+        "Agent signals need for input using <QUESTION>...</QUESTION> marker with optional <META> JSON",
+        "TUI pauses execution and displays modal overlay with question text",
+        "User can type answer in text input field and press enter to submit",
+        "Answer sent to agent via stdin using <ANSWER qid>...</ANSWER> format",
+        "Agent resumes execution after receiving answer",
+        "Agent runner keeps stdin open for bidirectional communication",
+        "Question history persists (previous Q&A shown in modal)",
+        "Questions gracefully degrade for agents that don't support them"
+      ],
+      "priority": 1,
+      "status": "pending",
+      "notes": "Requires refactoring pkg/agent/runner.go to keep stdin open and add answer channel. Create pkg/tui/question_parser.go for parsing question markers. Add textinput from bubbles package. Question protocol: <QUESTION>\\n<META>{\"id\":\"q1\",\"type\":\"text\"}</META>\\nText?\\n</QUESTION>"
+    },
+    {
+      "id": "US-005",
+      "title": "Add progress bars and visual indicators",
+      "acceptance_criteria": [
+        "Progress bar shows overall completion: '[████░░] 50% (5/10 items done)'",
+        "Progress bar updates in real-time as items transition to 'done' state",
+        "Progress bar displays in header section",
+        "Calculation accounts for total items vs completed items",
+        "Visual distinction between completed (█) and remaining (░) items",
+        "Gracefully handles zero items (displays 'No items')"
+      ],
+      "priority": 3,
+      "status": "pending",
+      "notes": "Add calculateProgress() method to Model that counts items with State==\"done\". Update renderHeader() to include progress bar. Use Green style for filled portion of bar."
+    },
+    {
+      "id": "US-006",
+      "title": "Implement item selection and navigation",
+      "acceptance_criteria": [
+        "Arrow keys (up/down) move selection highlight through items list",
+        "Selection state tracked in Model with selectedItemIndex field",
+        "Selected item highlighted with different color (▶ prefix)",
+        "Press 'enter' on selected item shows details modal (future enhancement)",
+        "Press 'i' cycles through state filters (all → idea → implementing → done)",
+        "Selection persists across TUI updates",
+        "Item pagination for large datasets (show ±5 items around selection)"
+      ],
+      "priority": 3,
+      "status": "pending",
+      "notes": "Update KeyMsg handler in Update() to capture up/down arrows. Modify renderItems() to show selection indicator and pagination. Add filter state to Model for cycling through states."
+    },
+    {
+      "id": "US-007",
+      "title": "Add color-coded log entries",
+      "acceptance_criteria": [
+        "Log entries containing 'error' (case-insensitive) display in red",
+        "Log entries containing 'warning' display in yellow",
+        "Log entries containing 'success' display in green",
+        "Tool invocations (lines starting with '>') display in cyan",
+        "Tool completions (lines starting with '<') display in green",
+        "Colorization applies to individual log lines",
+        "All other log entries use default color"
+      ],
+      "priority": 4,
+      "status": "pending",
+      "notes": "Create colorizeLog() function that checks string content and applies appropriate lipgloss style. Update renderLogsContent() to wrap messages with colorizeLog()."
+    },
+    {
+      "id": "US-008",
+      "title": "Optimize performance for large datasets",
+      "acceptance_criteria": [
+        "TUI remains responsive with 100+ items in list",
+        "Item pagination limits rendering to 11 items (selected ± 5)",
+        "Viewport renders only visible portion of logs",
+        "Memory usage stays reasonable with 1000+ log entries",
+        "No performance degradation during rapid agent output",
+        "Benchmarks show < 100ms per render cycle",
+        "Max limits enforced: 100 logs, 10 thoughts, 5 tools per item"
+      ],
+      "priority": 3,
+      "status": "pending",
+      "notes": "Add pagination to renderItems() showing items[start:end] around selection. Limit viewport content to visible lines. Use fixed-size buffers with max limits. Run benchmarks with go test -bench=. -benchmem to verify performance."
+    },
+    {
+      "id": "US-009",
+      "title": "Write comprehensive unit tests for new features",
+      "acceptance_criteria": [
+        "Viewport tests cover scroll commands (j/k, ctrl+u/d, g/G) and auto-scroll toggle",
+        "Activity parser tests cover tool start, complete, error detection and thought categorization",
+        "Question parser tests cover valid/invalid/malformed questions and answer formatting",
+        "Layout tests cover split-pane, stacked, and single-column layouts",
+        "Integration tests cover full message flow and question answer cycle",
+        "All tests pass with `go test ./pkg/tui/... -v`",
+        "Test coverage > 80% for new code"
+      ],
+      "priority": 2,
+      "status": "pending",
+      "notes": "Create activity_parser_test.go, question_parser_test.go, and layout_test.go. Update model_test.go with viewport tests. Add integration_test.go for end-to-end scenarios. Use table-driven tests for multiple cases."
+    }
+  ]
+}

@@ -101,6 +101,12 @@ func OrchestrateAll(opts Options, log *logger.Logger) (Result, error) {
 					opts.TuiRunner.Send(tui.AgentOutput(line, item.ID))
 				}
 			},
+			OnEvent: func(event interface{}) {
+				// Send structured events to TUI
+				if opts.TuiRunner != nil {
+					opts.TuiRunner.Send(event)
+				}
+			},
 		}
 
 		phaseResult, err := runNextPhase(ctx, &item, workflowOpts, log)

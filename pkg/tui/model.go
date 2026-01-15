@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/bubbles/viewport"
 	"github.com/charmbracelet/lipgloss"
 )
 
@@ -23,6 +24,22 @@ type Model struct {
 	debugMode      bool
 	frameCount     int
 	lastActivity   time.Time
+
+	// Phase 1: Viewport and layout
+	viewport       viewport.Model
+	autoScroll     bool
+	showHelp       bool
+	selectedItemIndex int
+
+	// Phase 2: Activity tracking
+	activity       map[string]*AgentActivity // keyed by itemID
+	maxThoughts    int
+	maxTools       int
+
+	// Phase 3: Question handling
+	questionState  QuestionState
+	currentQuestion *Question
+	questionHistory []Question
 }
 
 // ItemStatus represents the status of a workflow item
@@ -40,6 +57,42 @@ type LogEntry struct {
 	Message   string
 	ItemID    string
 }
+
+// ToolExecution represents a tool being executed by the agent
+type ToolExecution struct {
+	ToolName  string
+	Input     string
+	Status    string // "running", "completed", "error"
+	StartedAt time.Time
+	Result    string
+}
+
+// AgentActivity tracks what the agent is doing
+type AgentActivity struct {
+	Thoughts []string
+	Tools    []ToolExecution
+}
+
+// QuestionState represents the state of question handling
+type QuestionState int
+
+const (
+	QuestionNormal QuestionState = iota
+	QuestionPending
+	QuestionAnswering
+)
+
+// Question represents a question from the agent
+type Question struct {
+	ID       string
+	Type     string
+	Text     string
+	Timeout  int    // seconds
+	Default  string
+	Answer   string
+	AskedAt  time.Time
+}
+
 
 // tickMsg is sent on each interval
 type tickMsg time.Time
@@ -68,6 +121,9 @@ type storyProgressMsg struct {
 
 // NewModel creates a new TUI model
 func NewModel() Model {
+	vp := viewport.New(0, 0)
+	vp.GotoBottom()
+
 	return Model{
 		items:        []ItemStatus{},
 		logs:         []LogEntry{},
@@ -77,6 +133,21 @@ func NewModel() Model {
 		debugMode:    false,
 		frameCount:   0,
 		lastActivity: time.Now(),
+
+		// Phase 1 defaults
+		viewport:     vp,
+		autoScroll:   true,
+		showHelp:     false,
+		selectedItemIndex: -1,
+
+		// Phase 2 defaults
+		activity:     make(map[string]*AgentActivity),
+		maxThoughts:  10,
+		maxTools:     5,
+
+		// Phase 3 defaults
+		questionState: QuestionNormal,
+		questionHistory: []Question{},
 	}
 }
 
@@ -92,12 +163,51 @@ func (m Model) Init() tea.Cmd {
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
+		// Close help on any key
+		if m.showHelp {
+			m.showHelp = false
+			return m, nil
+		}
+
 		switch msg.String() {
 		case "q", "ctrl+c":
 			m.quitting = true
 			return m, tea.Quit
 		case "l":
 			m.showLogs = !m.showLogs
+			return m, nil
+		case "?":
+			m.showHelp = true
+			return m, nil
+		case "j", "down":
+			// Scroll down one line
+			m.autoScroll = false
+			m.viewport.LineDown(1)
+			return m, nil
+		case "k", "up":
+			// Scroll up one line
+			m.autoScroll = false
+			m.viewport.LineUp(1)
+			return m, nil
+		case "ctrl+d":
+			// Page down
+			m.autoScroll = false
+			m.viewport.HalfViewDown()
+			return m, nil
+		case "ctrl+u":
+			// Page up
+			m.autoScroll = false
+			m.viewport.HalfViewUp()
+			return m, nil
+		case "g":
+			// Go to top
+			m.autoScroll = false
+			m.viewport.GotoTop()
+			return m, nil
+		case "G":
+			// Go to bottom
+			m.autoScroll = true
+			m.viewport.GotoBottom()
 			return m, nil
 		}
 
@@ -116,6 +226,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Keep only last 100 logs
 		if len(m.logs) > 100 {
 			m.logs = m.logs[1:]
+		}
+		// Auto-scroll to bottom if enabled
+		if m.autoScroll {
+			m.viewport.GotoBottom()
 		}
 		return m, nil
 
@@ -157,6 +271,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
+
+		// Update viewport size
+		headerHeight := 6
+		footerHeight := 3
+		viewportHeight := m.height - headerHeight - footerHeight
+		viewportWidth := (m.width * 60) / 100 // 60% width
+		if viewportWidth < 20 {
+			viewportWidth = 20
+		}
+
+		m.viewport = viewport.New(viewportWidth, viewportHeight)
+		m.viewport.GotoBottom()
 		return m, nil
 	}
 
@@ -174,17 +300,27 @@ func (m Model) View() string {
 		return fmt.Sprintf("\n  Frame: %d\n", m.frameCount)
 	}
 
+	// Show help overlay if active
+	if m.showHelp {
+		return m.renderHelpOverlay()
+	}
+
 	var b strings.Builder
 
 	// Header
 	b.WriteString(m.renderHeader())
 	b.WriteString("\n")
 
-	// Items grid or logs
-	if m.showLogs {
-		b.WriteString(m.renderLogs())
+	// Main content area - split pane or simple layout
+	if m.width >= 80 && m.height >= 24 && !m.showLogs {
+		b.WriteString(m.renderSplitPane())
 	} else {
-		b.WriteString(m.renderItems())
+		// Fallback to simple layout
+		if m.showLogs {
+			b.WriteString(m.renderLogs())
+		} else {
+			b.WriteString(m.renderItems())
+		}
 	}
 
 	// Footer
@@ -255,6 +391,14 @@ func (m Model) renderItems() string {
 		if item.ID == m.currentItemID && item.CurrentPhase != "" {
 			b.WriteString(dimStyle.Render(fmt.Sprintf("      → %s", item.CurrentPhase)))
 			b.WriteString("\n")
+
+			// Show story progress if available
+			if item.ID == m.currentItemID && m.currentStory != "" && m.iterations > 0 {
+				storyText := fmt.Sprintf("      → Story: %s (iteration %d)",
+					m.currentStory, m.iterations)
+				b.WriteString(Cyan.Render(storyText))
+				b.WriteString("\n")
+			}
 		}
 	}
 
@@ -302,9 +446,105 @@ func (m Model) renderLogs() string {
 }
 
 func (m Model) renderFooter() string {
-	helpText := "  q: quit • l: toggle logs"
+	scrollStatus := "auto"
+	if !m.autoScroll {
+		scrollStatus = "manual"
+	}
+
+	helpText := fmt.Sprintf("  q: quit • l: toggle logs • ?: help • scroll: %s", scrollStatus)
 	return footerStyle.Render(helpText)
 }
+
+func (m Model) renderSplitPane() string {
+	itemsWidth := (m.width * 40) / 100
+	logsWidth := (m.width * 60) / 100
+
+	// Render items pane
+	itemsPane := m.renderItemsPane(itemsWidth)
+
+	// Render logs pane with viewport
+	logsPane := m.renderLogsPane(logsWidth)
+
+	// Join panes with vertical separator
+	separator := lipgloss.NewStyle().Foreground(lipgloss.Color("242")).Render("│")
+	return lipgloss.JoinHorizontal(lipgloss.Top, itemsPane, separator, logsPane)
+}
+
+func (m Model) renderItemsPane(width int) string {
+	style := lipgloss.NewStyle().Width(width).Height(m.height - 10)
+	content := m.renderItems()
+	return style.Render(content)
+}
+
+func (m Model) renderLogsPane(width int) string {
+	style := lipgloss.NewStyle().Width(width).Height(m.height - 10)
+
+	// Update viewport content
+	logsContent := m.renderLogsContent()
+	m.viewport.SetContent(logsContent)
+
+	return style.Render(m.viewport.View())
+}
+
+func (m Model) renderLogsContent() string {
+	if len(m.logs) == 0 {
+		return dimStyle.Render("  No logs yet...")
+	}
+
+	var b strings.Builder
+	b.WriteString("  Agent Output:\n\n")
+
+	for _, log := range m.logs {
+		timestamp := log.Timestamp.Format("15:04:05")
+		prefix := dimStyle.Render(fmt.Sprintf("  [%s]", timestamp))
+
+		if log.ItemID != "" {
+			prefix += dimStyle.Render(fmt.Sprintf(" [%s]", log.ItemID))
+		}
+
+		// Word-wrap long messages to fit pane width
+		message := log.Message
+		maxWidth := (m.width * 60) / 100 - 20
+		if len(message) > maxWidth && maxWidth > 20 {
+			// Simple word wrap
+			for len(message) > maxWidth {
+				b.WriteString(fmt.Sprintf("%s %s\n", prefix, message[:maxWidth]))
+				message = "  " + message[maxWidth:]
+			}
+			b.WriteString(fmt.Sprintf("%s %s\n", prefix, message))
+		} else {
+			b.WriteString(fmt.Sprintf("%s %s\n", prefix, message))
+		}
+	}
+
+	return b.String()
+}
+
+func (m Model) renderHelpOverlay() string {
+	style := lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(lipgloss.Color("cyan")).
+		Padding(1, 2).
+		Width(60)
+
+	content := `Keyboard Shortcuts:
+
+  q          Quit
+  l          Toggle between items/logs (small terminals)
+  ?          Show/hide this help
+  j / ↓      Scroll down one line
+  k / ↑      Scroll up one line
+  ctrl+d     Scroll down half page
+  ctrl+u     Scroll up half page
+  g          Go to top of logs
+  G          Go to bottom of logs (enable auto-scroll)
+
+Press any key to close
+`
+
+	return style.Render(content)
+}
+
 
 func getStateIcon(state string) string {
 	switch state {
