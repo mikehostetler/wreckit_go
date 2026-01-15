@@ -179,6 +179,20 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "?":
 			m.showHelp = true
 			return m, nil
+		case "ctrl+j", "ctrl+down":
+			// Move selection down (with ctrl to distinguish from scroll)
+			if m.selectedItemIndex < len(m.items)-1 {
+				m.selectedItemIndex++
+			}
+			return m, nil
+		case "ctrl+k", "ctrl+up":
+			// Move selection up
+			if m.selectedItemIndex > 0 {
+				m.selectedItemIndex--
+			} else if m.selectedItemIndex == -1 && len(m.items) > 0 {
+				m.selectedItemIndex = 0
+			}
+			return m, nil
 		case "j", "down":
 			// Scroll down one line
 			m.autoScroll = false
@@ -481,14 +495,46 @@ func (m Model) renderItems() string {
 	var b strings.Builder
 	b.WriteString("  Items:\n\n")
 
-	for _, item := range m.items {
+	// Paginate items: show selected ± 5
+	start := 0
+	end := len(m.items)
+
+	if m.selectedItemIndex >= 0 {
+		// Show window around selection
+		start = m.selectedItemIndex - 5
+		if start < 0 {
+			start = 0
+		}
+
+		end = m.selectedItemIndex + 6
+		if end > len(m.items) {
+			end = len(m.items)
+		}
+	}
+
+	if start > 0 {
+		b.WriteString(dimStyle.Render("  ..."))
+		b.WriteString("\n")
+	}
+
+	for i := start; i < end; i++ {
+		item := m.items[i]
+
+		// Selection indicator
+		prefix := "  "
+		if i == m.selectedItemIndex {
+			prefix = "▶ "
+		}
+
 		icon := getStateIcon(item.State)
-		line := fmt.Sprintf("    %s [%s] %s", icon, item.ID, item.Title)
+		line := fmt.Sprintf("%s%s [%s] %s", prefix, icon, item.ID, item.Title)
 
 		if item.Error != "" {
 			line = errorStyle.Render(line)
 		} else if item.ID == m.currentItemID {
 			line = activeStyle.Render(line)
+		} else if i == m.selectedItemIndex {
+			line = Cyan.Render(line)
 		} else {
 			line = itemStyle.Render(line)
 		}
@@ -511,8 +557,14 @@ func (m Model) renderItems() string {
 		}
 	}
 
+	if end < len(m.items) {
+		b.WriteString(dimStyle.Render("  ..."))
+		b.WriteString("\n")
+	}
+
 	return b.String()
 }
+
 
 func (m Model) renderLogs() string {
 	if len(m.logs) == 0 {
@@ -735,21 +787,24 @@ func (m Model) renderHelpOverlay() string {
 
 	content := `Keyboard Shortcuts:
 
-  q          Quit
-  l          Toggle between items/logs (small terminals)
-  ?          Show/hide this help
-  j / ↓      Scroll down one line
-  k / ↑      Scroll up one line
-  ctrl+d     Scroll down half page
-  ctrl+u     Scroll up half page
-  g          Go to top of logs
-  G          Go to bottom of logs (enable auto-scroll)
+  q             Quit
+  l             Toggle between items/logs (small terminals)
+  ?             Show/hide this help
+  j / ↓         Scroll down one line
+  k / ↑         Scroll up one line
+  ctrl+j / ctrl+↓  Select next item
+  ctrl+k / ctrl+↑  Select previous item
+  ctrl+d        Scroll down half page
+  ctrl+u        Scroll up half page
+  g             Go to top of logs
+  G             Go to bottom of logs (enable auto-scroll)
 
 Press any key to close
 `
 
 	return style.Render(content)
 }
+
 
 
 func getStateIcon(state string) string {
