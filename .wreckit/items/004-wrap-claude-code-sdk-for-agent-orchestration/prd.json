@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "id": "004-wrap-claude-code-sdk-for-agent-orchestration",
+  "branch_name": "wreckit/004-wrap-claude-code-sdk-for-agent-orchestration",
+  "user_stories": [
+    {
+      "id": "US-001",
+      "title": "Create SDK client wrapper foundation",
+      "acceptance_criteria": [
+        "SDK dependency (connerohnesorge/claude-agent-sdk-go) added to go.mod",
+        "AgentConfig extended with SDK-specific fields (API key, model, max turns)",
+        "pkg/sdk package created with Client struct",
+        "Client.NewClient() creates SDK client with configuration",
+        "Client.Query() executes one-shot prompts and returns output",
+        "Client.Close() properly closes SDK client",
+        "pkg/sdk/runner.go implements SDKRunner with Run() method",
+        "SDKRunner.Run() executes prompts using SDK client",
+        "pkg/workflow/phases.go updated to use SDKRunner when config.mode == 'sdk'",
+        "Fallback to process mode when SDK client creation fails",
+        "All code follows existing Runner interface pattern",
+        "Unit tests written for client and runner"
+      ],
+      "priority": 1,
+      "status": "done",
+      "notes": "Foundation for all SDK work. Must complete before session management can be added."
+    },
+    {
+      "id": "US-002",
+      "title": "Implement session lifecycle management",
+      "acceptance_criteria": [
+        "Item model extended with SessionID and SessionCreatedAt fields",
+        "Item.WithSessionID() method creates new item with session ID",
+        "Item.ClearSession() method removes session fields",
+        "pkg/sdk/session.go implements SaveSession(), LoadSession(), DeleteSession()",
+        "Session file saved to .wreckit/items/{id}/session.json",
+        "SessionData struct contains session_id, item_id, created_at, updated_at, message_count",
+        "Client.CreateSession() creates new session and returns Session object",
+        "Client.ResumeSession() resumes existing session by ID",
+        "Client.CloseSession() closes session and cleans up resources",
+        "Research phase (RunPhaseResearch) creates session at start",
+        "Complete phase (RunPhaseClose) closes session at end",
+        "Session persists across workflow phase transitions",
+        "Session can be resumed after workflow interruption",
+        "Unit tests for session save/load/delete",
+        "Integration test for full session lifecycle"
+      ],
+      "priority": 2,
+      "status": "done",
+      "notes": "Session management is critical for context continuity. Depends on US-001."
+    },
+    {
+      "id": "US-003",
+      "title": "Implement AskUserQuestion tool event handling",
+      "acceptance_criteria": [
+        "Client.handleToolUseMessage() detects AskUserQuestion tool events",
+        "QuestionEvent struct contains ID, QuestionText, Type, Timeout, Metadata",
+        "Tool use events properly parsed from SDK SDKToolUseMessage",
+        "pkg/sdk/tui_adapter.go creates format conversion layer",
+        "FormatQuestionForTUI() converts SDK QuestionEvent to <QUESTION> format",
+        "TUI receives and displays questions from SDK",
+        "OnQuestion callback triggered when question detected",
+        "OnStdout callback receives question text in TUI format",
+        "Questions appear in TUI modal UI",
+        "Unit tests for question event detection",
+        "Unit tests for format conversion",
+        "Integration test with mock SDK question event"
+      ],
+      "priority": 3,
+      "status": "pending",
+      "notes": "Critical for interactive agent capabilities. Depends on US-001 and US-002."
+    },
+    {
+      "id": "US-004",
+      "title": "Implement answer delivery to SDK",
+      "acceptance_criteria": [
+        "SDKRunner.SendAnswer() implemented",
+        "Answers formatted for SDK continuation API",
+        "ParseAnswerFromTUI() converts TUI <ANSWER> format to SDK answer",
+        "User answers delivered to active SDK session",
+        "Agent continues execution after receiving answer",
+        "Context preserved across question/response",
+        "Error handling for send failures",
+        "Unit tests for answer formatting",
+        "Integration test for full question/response flow"
+      ],
+      "priority": 4,
+      "status": "pending",
+      "notes": "May require extending underlying SDK if continuation API not available. Depends on US-003."
+    },
+    {
+      "id": "US-005",
+      "title": "Add comprehensive testing suite",
+      "acceptance_criteria": [
+        "Unit tests for pkg/sdk/client (NewClient, Query, Close)",
+        "Unit tests for pkg/sdk/runner (Run, Stop, IsCompleted, SendAnswer)",
+        "Unit tests for pkg/sdk/session (Save, Load, Delete)",
+        "Unit tests for pkg/sdk/tui_adapter (format conversion)",
+        "Mock SDK client for testing without real API calls",
+        "Integration tests for full workflow with SDK mode",
+        "Test coverage > 80% for pkg/sdk package",
+        "All tests pass: go test ./pkg/sdk/...",
+        "CI/CD pipeline updated to run SDK tests"
+      ],
+      "priority": 2,
+      "status": "pending",
+      "notes": "Essential for reliability. Can be developed in parallel with US-001 through US-004."
+    },
+    {
+      "id": "US-006",
+      "title": "Create SDK migration documentation",
+      "acceptance_criteria": [
+        "docs/SDK_MIGRATION.md created with setup instructions",
+        "Prerequisites documented (CLI version, API key setup)",
+        "Configuration examples provided",
+        "Benefits of SDK mode explained",
+        "Rollback instructions documented",
+        "Troubleshooting guide covers common issues",
+        "Migration steps clear and complete",
+        "Examples of before/after config provided",
+        "Documentation reviewed for clarity"
+      ],
+      "priority": 5,
+      "status": "pending",
+      "notes": "Documentation enables users to adopt SDK mode. Can start after US-001 completes."
+    },
+    {
+      "id": "US-007",
+      "title": "Verify backward compatibility with process mode",
+      "acceptance_criteria": [
+        "Process mode still works when mode == 'process'",
+        "Existing workflows continue without changes",
+        "No breaking changes to Runner interface",
+        "Fallback to process mode when SDK client creation fails",
+        "Tests cover both SDK and process modes",
+        "Documentation clarifies when to use each mode",
+        "Migration doesn't break existing repos"
+      ],
+      "priority": 3,
+      "status": "pending",
+      "notes": "Critical for safe rollout. Should be verified throughout implementation."
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/bubbles/viewport"
 	"github.com/charmbracelet/lipgloss"
 )
@@ -37,9 +38,10 @@ type Model struct {
 	maxTools       int
 
 	// Phase 3: Question handling
-	questionState  QuestionState
+	questionState   QuestionState
 	currentQuestion *Question
 	questionHistory []Question
+	textinput       textinput.Model
 }
 
 // ItemStatus represents the status of a workflow item
@@ -124,6 +126,10 @@ func NewModel() Model {
 	vp := viewport.New(0, 0)
 	vp.GotoBottom()
 
+	ti := textinput.New()
+	ti.Placeholder = "Type your answer..."
+	ti.Focus()
+
 	return Model{
 		items:        []ItemStatus{},
 		logs:         []LogEntry{},
@@ -135,10 +141,10 @@ func NewModel() Model {
 		lastActivity: time.Now(),
 
 		// Phase 1 defaults
-		viewport:     vp,
-		autoScroll:   true,
-		showHelp:     false,
-		selectedItemIndex: -1,
+		viewport:           vp,
+		autoScroll:         true,
+		showHelp:           false,
+		selectedItemIndex:  -1,
 
 		// Phase 2 defaults
 		activity:     make(map[string]*AgentActivity),
@@ -146,8 +152,9 @@ func NewModel() Model {
 		maxTools:     5,
 
 		// Phase 3 defaults
-		questionState: QuestionNormal,
-		questionHistory: []Question{},
+		questionState:    QuestionNormal,
+		questionHistory:  []Question{},
+		textinput:        ti,
 	}
 }
 
@@ -156,6 +163,7 @@ func (m Model) Init() tea.Cmd {
 	return tea.Batch(
 		tea.SetWindowTitle("wreckit"),
 		tickCmd(),
+		textinput.Blink,
 	)
 }
 
@@ -163,6 +171,46 @@ func (m Model) Init() tea.Cmd {
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
+		// Handle question answering
+		if m.questionState == QuestionPending {
+			// First keypress transitions to answering state
+			m.questionState = QuestionAnswering
+			return m, nil
+		}
+
+		if m.questionState == QuestionAnswering {
+			switch msg.String() {
+			case "enter":
+				// Submit answer
+				answer := m.textinput.Value()
+				if answer == "" && m.currentQuestion.Default != "" {
+					answer = m.currentQuestion.Default
+				}
+
+				m.currentQuestion.Answer = answer
+				m.questionHistory = append(m.questionHistory, *m.currentQuestion)
+
+				// Send answer via callback (to be implemented)
+				// For now, just clear the question state
+				m.questionState = QuestionNormal
+				m.currentQuestion = nil
+				m.textinput.Reset()
+
+				return m, nil
+			case "ctrl+c", "esc":
+				// Cancel question
+				m.questionState = QuestionNormal
+				m.currentQuestion = nil
+				m.textinput.Reset()
+				return m, nil
+			default:
+				// Delegate to textinput for answering
+				var cmd tea.Cmd
+				m.textinput, cmd = m.textinput.Update(msg)
+				return m, cmd
+			}
+		}
+
 		// Close help on any key
 		if m.showHelp {
 			m.showHelp = false
@@ -230,6 +278,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tickCmd()
 
 	case agentOutputMsg:
+		// Check for question marker first
+		if question := ParseQuestion(msg.output, msg.itemID); question != nil {
+			m.questionState = QuestionPending
+			m.currentQuestion = question
+			m.lastActivity = time.Now()
+			return m, nil
+		}
+
 		// Parse activity event
 		event := ParseAgentOutput(msg.output, msg.itemID)
 
@@ -377,6 +433,11 @@ func (m Model) View() string {
 	if m.debugMode {
 		m.frameCount++
 		return fmt.Sprintf("\n  Frame: %d\n", m.frameCount)
+	}
+
+	// Show question modal if active
+	if m.questionState == QuestionPending || m.questionState == QuestionAnswering {
+		return m.renderQuestionModal()
 	}
 
 	// Show help overlay if active
@@ -805,6 +866,108 @@ Press any key to close
 	return style.Render(content)
 }
 
+// renderQuestionModal renders the question modal overlay
+func (m Model) renderQuestionModal() string {
+	if m.currentQuestion == nil {
+		return ""
+	}
+
+	// Calculate modal dimensions
+	modalWidth := 70
+	if m.width < modalWidth {
+		modalWidth = m.width - 4
+	}
+
+	modalHeight := 15
+	if m.height < modalHeight {
+		modalHeight = m.height - 4
+	}
+
+	// Build modal style
+	modalStyle := lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(lipgloss.Color("cyan")).
+		Padding(1, 2).
+		Width(modalWidth).
+		Height(modalHeight)
+
+	// Build content
+	var b strings.Builder
+
+	// Title
+	b.WriteString(headerStyle.Render("🤔 Agent Question"))
+	b.WriteString("\n\n")
+
+	// Question text
+	b.WriteString(itemStyle.Render(m.currentQuestion.Text))
+	b.WriteString("\n\n")
+
+	// Question metadata
+	if m.currentQuestion.Timeout > 0 {
+		elapsed := int(time.Since(m.currentQuestion.AskedAt).Seconds())
+		remaining := m.currentQuestion.Timeout - elapsed
+		if remaining > 0 {
+			timeoutText := fmt.Sprintf("⏱️  Timeout: %ds", remaining)
+			b.WriteString(dimStyle.Render(timeoutText))
+		} else {
+			b.WriteString(errorStyle.Render("⏱️  Timeout exceeded!"))
+		}
+		b.WriteString("\n\n")
+	}
+
+	if m.currentQuestion.Default != "" {
+		defaultText := fmt.Sprintf("Default: %s", m.currentQuestion.Default)
+		b.WriteString(dimStyle.Render(defaultText))
+		b.WriteString("\n\n")
+	}
+
+	// Input field (show when answering)
+	if m.questionState == QuestionPending {
+		// Transition to answering state
+		// This will happen on next render
+		b.WriteString(Cyan.Render("Your answer:"))
+		b.WriteString("\n")
+		b.WriteString(m.textinput.View())
+		b.WriteString("\n\n")
+	} else if m.questionState == QuestionAnswering {
+		b.WriteString(Cyan.Render("Your answer:"))
+		b.WriteString("\n")
+		b.WriteString(m.textinput.View())
+		b.WriteString("\n\n")
+	}
+
+	// Instructions
+	b.WriteString(dimStyle.Render("Press enter to submit, esc to cancel"))
+
+	// Show question history if available
+	if len(m.questionHistory) > 0 {
+		b.WriteString("\n\n")
+		b.WriteString(dimStyle.Render("Previous Q&A:"))
+		b.WriteString("\n")
+
+		start := len(m.questionHistory) - 3
+		if start < 0 {
+			start = 0
+		}
+
+		for i := start; i < len(m.questionHistory); i++ {
+			q := m.questionHistory[i]
+			historyText := fmt.Sprintf("  Q: %s\n  A: %s",
+				truncateString(q.Text, 50), truncateString(q.Answer, 50))
+			b.WriteString(dimStyle.Render(historyText))
+			b.WriteString("\n")
+		}
+	}
+
+	return modalStyle.Render(b.String())
+}
+
+func truncateString(s string, maxLen int) string {
+	if len(s) <= maxLen {
+		return s
+	}
+	return s[:maxLen-3] + "..."
+}
 
 
 func getStateIcon(state string) string {

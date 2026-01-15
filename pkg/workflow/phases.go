@@ -10,6 +10,7 @@ import (
 	"github.com/mikehostetler/wreckit_go/pkg/git"
 	"github.com/mikehostetler/wreckit_go/pkg/models"
 	"github.com/mikehostetler/wreckit_go/pkg/prompts"
+	"github.com/mikehostetler/wreckit_go/pkg/sdk"
 	"github.com/mikehostetler/wreckit_go/pkg/tui"
 )
 
@@ -38,6 +39,33 @@ func RunPhaseResearch(ctx context.Context, item *models.Item, opts Options) (Pha
 	if fs.FileExists(researchPath) {
 		newItem := item.WithState(models.StateResearched)
 		return PhaseResult{Success: true, Item: newItem}, nil
+	}
+
+	// Create session if in SDK mode and item doesn't have one
+	if opts.Config.IsSDKMode() && item.SessionID == nil {
+		sdkClient, err := sdk.NewClient(&opts.Config.Agent)
+		if err == nil {
+			session, err := sdkClient.CreateSession(ctx, item.ID)
+			if err == nil {
+				item = item.WithSessionID(session.ID)
+				// Save session data to disk
+				sessionData := &sdk.SessionData{
+					SessionID:    session.ID,
+					ItemID:       item.ID,
+					CreatedAt:    session.CreatedAt,
+					UpdatedAt:    time.Now(),
+					MessageCount: 0,
+				}
+				if saveErr := sdk.SaveSession(opts.Root, item.ID, sessionData); saveErr != nil {
+					fmt.Printf("Warning: failed to save session: %v\n", saveErr)
+				}
+				// Save updated item with session ID
+				if saveErr := fs.WriteJSON(fs.GetItemJsonPath(opts.Root, item.ID), item); saveErr != nil {
+					fmt.Printf("Warning: failed to save item with session: %v\n", saveErr)
+				}
+			}
+			sdkClient.Close()
+		}
 	}
 
 	// Build prompt
@@ -326,6 +354,20 @@ func RunPhaseComplete(ctx context.Context, item *models.Item, opts Options) (Pha
 		return PhaseResult{Success: true, Item: item}, nil
 	}
 
+	// Close session if in SDK mode
+	if opts.Config.IsSDKMode() && item.SessionID != nil {
+		if err := sdk.DeleteSession(opts.Root, item.ID); err != nil {
+			// Log error but don't fail phase
+			fmt.Printf("Warning: failed to delete session: %v\n", err)
+		}
+		// Clear session from item
+		item = item.ClearSession()
+		// Save updated item
+		if saveErr := fs.WriteJSON(fs.GetItemJsonPath(opts.Root, item.ID), item); saveErr != nil {
+			fmt.Printf("Warning: failed to save item after clearing session: %v\n", saveErr)
+		}
+	}
+
 	// Transition to done
 	newItem := item.WithState(models.StateDone)
 	return PhaseResult{Success: true, Item: newItem}, nil
@@ -345,6 +387,24 @@ func runAgent(ctx context.Context, prompt string, opts Options) (agent.Result, e
 		})
 	}
 
+	// Choose runner based on config mode
+	if opts.Config.IsSDKMode() {
+		// Use SDK runner
+		sdkRunner, err := sdk.NewSDKRunner(opts.Config.Agent)
+		if err != nil {
+			// Fallback to process mode with warning
+			fmt.Printf("Failed to create SDK runner: %v, falling back to process mode\n", err)
+		} else {
+			defer sdkRunner.Stop()
+			return sdkRunner.Run(ctx, prompt, agent.RunOptions{
+				Cwd:      opts.Root,
+				DryRun:   opts.DryRun,
+				OnStdout: opts.OnOutput,
+			})
+		}
+	}
+
+	// Use process-based runner (original implementation)
 	runner := agent.NewRunner(agent.Config{
 		Command:          opts.Config.Agent.Command,
 		Args:             opts.Config.Agent.Args,

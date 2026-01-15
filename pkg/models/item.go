@@ -56,6 +56,10 @@ type Item struct {
 	ScopeOutOfScope      []string      `json:"scope_out_of_scope,omitempty"`
 	PriorityHint         *PriorityHint `json:"priority_hint,omitempty"`
 	UrgencyHint          *string       `json:"urgency_hint,omitempty"`
+
+	// Session fields (for SDK mode)
+	SessionID        *string `json:"session_id,omitempty"`        // SDK session ID
+	SessionCreatedAt *string `json:"session_created_at,omitempty"` // When session was created
 }
 
 // Story represents a user story in the PRD
@@ -158,6 +162,14 @@ func (i *Item) Clone() *Item {
 		hint := *i.UrgencyHint
 		clone.UrgencyHint = &hint
 	}
+	if i.SessionID != nil {
+		sessionID := *i.SessionID
+		clone.SessionID = &sessionID
+	}
+	if i.SessionCreatedAt != nil {
+		sessionCreatedAt := *i.SessionCreatedAt
+		clone.SessionCreatedAt = &sessionCreatedAt
+	}
 	// Copy slices
 	if i.SuccessCriteria != nil {
 		clone.SuccessCriteria = append([]string{}, i.SuccessCriteria...)
@@ -196,6 +208,25 @@ func (i *Item) WithPrInfo(prNumber int, prURL string) *Item {
 	clone := i.Clone()
 	clone.PrNumber = &prNumber
 	clone.PrURL = &prURL
+	clone.UpdatedAt = time.Now().Format(time.RFC3339)
+	return clone
+}
+
+// WithSessionID returns a new item with session ID set
+func (i *Item) WithSessionID(sessionID string) *Item {
+	clone := i.Clone()
+	clone.SessionID = &sessionID
+	now := time.Now().Format(time.RFC3339)
+	clone.SessionCreatedAt = &now
+	clone.UpdatedAt = now
+	return clone
+}
+
+// ClearSession returns a new item with session cleared
+func (i *Item) ClearSession() *Item {
+	clone := i.Clone()
+	clone.SessionID = nil
+	clone.SessionCreatedAt = nil
 	clone.UpdatedAt = time.Now().Format(time.RFC3339)
 	return clone
 }

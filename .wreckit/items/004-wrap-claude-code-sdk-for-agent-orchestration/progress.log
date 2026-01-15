@@ -1,0 +1,123 @@
+# Progress Log
+
+## 2026-01-15 - US-001: Create SDK client wrapper foundation - COMPLETED
+
+### What was implemented:
+1. **Added SDK dependency**: `github.com/connerohnesorge/claude-agent-sdk-go@v0.0.0-20251209121308-516b724aef6f`
+2. **Extended AgentConfig** in `pkg/models/config.go` with SDK-specific fields:
+   - APIKey string
+   - Model string
+   - MaxTurns int
+   - MaxThinkingTokens int
+3. **Created pkg/sdk package** with:
+   - `client.go`: Client struct wrapping ClaudeSDKClient
+     - NewClient() creates SDK client with configuration
+     - Query() executes one-shot prompts and returns output
+     - Close() properly closes SDK client
+     - handleMessage() processes SDK messages and extracts text
+   - `runner.go`: SDKRunner implementing agent.Runner interface
+     - NewSDKRunner() creates SDK-based runner
+     - Run() executes prompts using SDK client
+     - Stop() cancels and closes resources
+     - IsCompleted() returns completion status
+     - SendAnswer() placeholder (to be implemented in Phase 3)
+4. **Updated pkg/workflow/phases.go**:
+   - Modified runAgent() to choose SDK or process runner based on config
+   - Added fallback to process mode when SDK client creation fails
+   - Added import for sdk package
+5. **Wrote unit tests**:
+   - client_test.go: Tests for NewClient, defaults, missing API key
+   - runner_test.go: Tests for dry run, missing API key, SendAnswer not implemented, IsCompleted
+
+### Key learnings:
+- The official Go SDK uses `ClaudeSDKClient` type (not just `Client`)
+- `ReceiveResponse(ctx)` returns a read-only channel (not separate msg/err channels)
+- Text blocks are extracted from `APIAssistantMessage.Content []ContentBlock`
+- Type assertion uses `block.(*claude.TextBlock)` pattern
+- Defaults are applied to SDK Options, not the config object itself
+
+### Test results:
+- All unit tests pass: `go test ./pkg/sdk/...` ✓
+- Build succeeds: `go build ./...` ✓
+- No import errors ✓
+
+### Files changed:
+- `go.mod` (added dependency)
+- `pkg/models/config.go` (extended AgentConfig)
+- `pkg/sdk/client.go` (new)
+- `pkg/sdk/runner.go` (new)
+- `pkg/sdk/client_test.go` (new)
+- `pkg/sdk/runner_test.go` (new)
+- `pkg/workflow/phases.go` (updated runAgent, added import)
+
+### Next steps:
+- US-002: Implement session lifecycle management
+- US-003: Implement AskUserQuestion tool event handling
+- US-004: Implement answer delivery to SDK
+
+---
+
+## 2026-01-15 - US-002: Implement session lifecycle management - COMPLETED
+
+### What was implemented:
+1. **Extended Item model** in `pkg/models/item.go`:
+   - Added SessionID *string field
+   - Added SessionCreatedAt *string field
+   - Updated Clone() to copy session fields
+   - Added WithSessionID() method to create item with session
+   - Added ClearSession() method to remove session fields
+
+2. **Created session persistence** in `pkg/sdk/session.go`:
+   - SessionData struct with session_id, item_id, created_at, updated_at, message_count
+   - SaveSession() saves session state to .wreckit/items/{id}/session.json
+   - LoadSession() loads session state (returns nil if not exists)
+   - DeleteSession() removes session file (no error if not exists)
+
+3. **Extended SDK client** in `pkg/sdk/client.go`:
+   - Session struct with ID, CreatedAt, MessageCount
+   - CreateSession() creates new session with ID format "sess-{itemID}-{timestamp}"
+   - ResumeSession() resumes existing session by ID
+   - CloseSession() cleanup method (SDK handles internal state)
+
+4. **Updated workflow phases** in `pkg/workflow/phases.go`:
+   - Research phase (RunPhaseResearch):
+     - Creates session at start if in SDK mode and no existing session
+     - Saves session data to disk
+     - Saves updated item with session ID
+   - Complete phase (RunPhaseComplete):
+     - Deletes session file from disk
+     - Clears session from item
+     - Saves updated item
+
+5. **Wrote comprehensive tests** in `pkg/sdk/session_test.go`:
+   - TestSaveLoadSession: Full create/save/load/delete lifecycle
+   - TestLoadNonExistentSession: Returns (nil, nil) for missing sessions
+   - TestDeleteNonExistentSession: No error when deleting missing session
+
+### Key learnings:
+- GetItemDir(root, id) returns `.wreckit/items/{id}` path
+- Need to create directory structure before saving in tests
+- LoadSession returns (nil, nil) not error for non-existent files (by design)
+- Use fs.WriteJSON(fs.GetItemJsonPath(root, id), item) to save items
+- Session lifecycle: create at research → persist across phases → delete at complete
+- Warnings logged for session save failures but don't fail the phase
+
+### Test results:
+- All unit tests pass: `go test ./pkg/sdk/...` ✓
+- Build succeeds: `go build ./...` ✓
+- Session persistence tested and working ✓
+
+### Files changed:
+- `pkg/models/item.go` (added session fields, WithSessionID, ClearSession, updated Clone)
+- `pkg/sdk/session.go` (new)
+- `pkg/sdk/session_test.go` (new)
+- `pkg/sdk/client.go` (added Session struct, CreateSession, ResumeSession, CloseSession)
+- `pkg/workflow/phases.go` (session creation in research, deletion in complete)
+
+### Next steps:
+- US-003: Implement AskUserQuestion tool event handling
+- US-004: Implement answer delivery to SDK
+- US-005: Add comprehensive testing suite (can be done in parallel)
+- US-006: Create SDK migration documentation
+- US-007: Verify backward compatibility with process mode
+[2026-01-15T21:18:55.330Z] Completed iteration 1 for story US-001

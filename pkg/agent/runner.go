@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"os/exec"
 	"strings"
 	"sync"
@@ -34,14 +35,18 @@ type RunOptions struct {
 	DryRun   bool
 	OnStdout func(line string)
 	OnStderr func(line string)
+	// OnQuestion is called when the agent asks a question
+	OnQuestion func(questionID string)
 }
 
 // Runner manages agent process execution
 type Runner struct {
-	config    Config
-	cancel    context.CancelFunc
-	mu        sync.Mutex
-	completed bool
+	config     Config
+	cancel     context.CancelFunc
+	mu         sync.Mutex
+	completed  bool
+	answerChan chan string
+	stdin      io.WriteCloser
 }
 
 // NewRunner creates a new agent runner
@@ -67,6 +72,7 @@ func (r *Runner) Run(ctx context.Context, prompt string, opts RunOptions) (Resul
 
 	r.mu.Lock()
 	r.cancel = cancel
+	r.answerChan = make(chan string, 10)
 	r.mu.Unlock()
 
 	// Build command args
@@ -83,6 +89,11 @@ func (r *Runner) Run(ctx context.Context, prompt string, opts RunOptions) (Resul
 	if err != nil {
 		return Result{}, fmt.Errorf("failed to create stdin pipe: %w", err)
 	}
+
+	r.mu.Lock()
+	r.stdin = stdin
+	r.mu.Unlock()
+
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return Result{}, fmt.Errorf("failed to create stdout pipe: %w", err)
@@ -97,11 +108,25 @@ func (r *Runner) Run(ctx context.Context, prompt string, opts RunOptions) (Resul
 		return Result{}, fmt.Errorf("failed to start command: %w", err)
 	}
 
+	// Start goroutine to write answers to stdin
+	go func() {
+		for answer := range r.answerChan {
+			r.mu.Lock()
+			if r.stdin != nil {
+				if _, err := r.stdin.Write([]byte(answer)); err != nil {
+					fmt.Printf("Failed to write answer to stdin: %v\n", err)
+				}
+			}
+			r.mu.Unlock()
+		}
+	}()
+
 	// Write prompt to stdin
 	if _, err := stdin.Write([]byte(prompt)); err != nil {
 		return Result{}, fmt.Errorf("failed to write to stdin: %w", err)
 	}
-	stdin.Close()
+	// DON'T close stdin yet - we might need to send answers
+	// stdin.Close() will be called when completion signal is detected
 
 	// Read output
 	var output strings.Builder
@@ -121,6 +146,14 @@ func (r *Runner) Run(ctx context.Context, prompt string, opts RunOptions) (Resul
 		// Check for completion signal
 		if r.config.CompletionSignal != "" && strings.Contains(line, r.config.CompletionSignal) {
 			completionDetected = true
+			// Close stdin now that we're done
+			r.mu.Lock()
+			if r.stdin != nil {
+				r.stdin.Close()
+				r.stdin = nil
+			}
+			close(r.answerChan)
+			r.mu.Unlock()
 		}
 	}
 
@@ -184,10 +217,32 @@ func (r *Runner) IsCompleted() bool {
 	return r.completed
 }
 
+// SendAnswer sends an answer to the agent via stdin
+func (r *Runner) SendAnswer(answer string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.completed {
+		return fmt.Errorf("agent already completed")
+	}
+
+	if r.answerChan == nil {
+		return fmt.Errorf("answer channel not initialized")
+	}
+
+	select {
+	case r.answerChan <- answer:
+		return nil
+	default:
+		return fmt.Errorf("answer channel full")
+	}
+}
+
 // MockRunner creates a runner that returns mock output
 type MockRunner struct {
-	Output string
-	Error  error
+	Output     string
+	Error      error
+	answerChan chan string
 }
 
 // Run implements the Runner interface for mocking
@@ -208,4 +263,17 @@ func (m *MockRunner) Stop() {
 // IsCompleted implements the Runner interface for mocking
 func (m *MockRunner) IsCompleted() bool {
 	return true
+}
+
+// SendAnswer implements the Runner interface for mocking
+func (m *MockRunner) SendAnswer(answer string) error {
+	if m.answerChan == nil {
+		m.answerChan = make(chan string, 10)
+	}
+	select {
+	case m.answerChan <- answer:
+		return nil
+	default:
+		return fmt.Errorf("answer channel full")
+	}
 }

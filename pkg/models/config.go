@@ -22,6 +22,12 @@ type AgentConfig struct {
 	Command          string    `json:"command"`
 	Args             []string  `json:"args"`
 	CompletionSignal string    `json:"completion_signal"`
+
+	// SDK mode specific fields
+	APIKey            string `json:"api_key,omitempty"`             // ANTHROPIC_API_KEY
+	Model             string `json:"model,omitempty"`                // e.g., "claude-sonnet-4-5"
+	MaxTurns          int    `json:"max_turns,omitempty"`            // Conversation turns
+	MaxThinkingTokens int    `json:"max_thinking_tokens,omitempty"` // Extended thinking
 }
 
 // Config represents the wreckit configuration
