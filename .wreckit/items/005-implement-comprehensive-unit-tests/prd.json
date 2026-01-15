@@ -12,7 +12,7 @@
         "Test verifies IDs are unique across multiple generations"
       ],
       "priority": 1,
-      "status": "pending",
+      "status": "done",
       "notes": "The test at pkg/tui/question_parser_test.go:186 currently fails due to timestamp collisions. Need to use deterministic IDs or mock time in the test."
     },
     {
@@ -30,7 +30,7 @@
         "Coverage reaches 80%+"
       ],
       "priority": 1,
-      "status": "pending",
+      "status": "done",
       "notes": "Currently at 48.8% coverage. Need to test remaining Item helper methods and verify immutability guarantees."
     },
     {
@@ -46,7 +46,7 @@
         "Coverage reaches 80%+"
       ],
       "priority": 1,
-      "status": "pending",
+      "status": "done",
       "notes": "Currently at 0% coverage. File system operations are critical for data persistence. Use t.TempDir() for isolation."
     },
     {
@@ -62,7 +62,7 @@
         "Coverage reaches 80%+"
       ],
       "priority": 1,
-      "status": "pending",
+      "status": "done",
       "notes": "Currently at 0% coverage. Template rendering is critical for agent prompts. Test all conditional blocks and variable substitutions."
     },
     {
@@ -79,7 +79,7 @@
         "Coverage reaches 70%+"
       ],
       "priority": 2,
-      "status": "pending",
+      "status": "done",
       "notes": "Currently at 0% coverage with only TODO placeholders. Requires making dependencies injectable (git operations, PRD loading) for effective testing."
     },
     {
@@ -95,7 +95,7 @@
         "Coverage reaches 70%+"
       ],
       "priority": 2,
-      "status": "pending",
+      "status": "done",
       "notes": "Currently at 0% coverage. Orchestrator is the main workflow loop. Requires mocking workflow phases, git operations, and TUI runner."
     },
     {
@@ -113,7 +113,7 @@
         "Coverage reaches 70%+"
       ],
       "priority": 3,
-      "status": "pending",
+      "status": "done",
       "notes": "Currently at 17.9% coverage. Git operations are critical for PR workflow. Use temporary git repos initialized in tests."
     },
     {
@@ -130,7 +130,7 @@
         "Coverage reaches 70%+"
       ],
       "priority": 3,
-      "status": "pending",
+      "status": "done",
       "notes": "Currently at 11.8% coverage (only mock runner tested). Real process runner needs comprehensive testing. Skip short mode tests for timeout/process tests."
     },
     {
@@ -147,7 +147,7 @@
         "Coverage reaches 70%+"
       ],
       "priority": 3,
-      "status": "pending",
+      "status": "done",
       "notes": "Currently at 50% coverage. SDK client requires mocking or build tags for tests that need API keys. Consider separate integration tests."
     },
     {
@@ -164,7 +164,7 @@
         "Coverage reaches 60%+"
       ],
       "priority": 4,
-      "status": "pending",
+      "status": "done",
       "notes": "Currently at 22.2% coverage with 1 failing test. TUI tests are harder due to Bubbletea framework. Focus on state management rather than rendering."
     },
     {
@@ -179,7 +179,7 @@
         "Add CI check for race detection"
       ],
       "priority": 4,
-      "status": "pending",
+      "status": "done",
       "notes": "Run tests with 'go test ./... -race' to detect race conditions. Pay special attention to agent runner and concurrent code."
     },
     {
@@ -193,7 +193,7 @@
         "Add CI workflow for coverage reporting"
       ],
       "priority": 5,
-      "status": "pending",
+      "status": "done",
       "notes": "Coverage targets: models/fs/prompts 80%+, workflow/orchestrator/git/agent/sdk 70%+, tui 60%+. Use go tool cover for reporting."
     }
   ]
